@@ -1,0 +1,1106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Physics of the Fast Line — A Racing Museum Exhibit</title>
+<style>
+  :root{
+    --bg:#0a0e18; --panel:#121a2b; --panel2:#0d1422; --edge:#223049; --edge2:#33415f;
+    --text:#e9eef7; --muted:#93a3bd; --dim:#5d6c87;
+    --gold:#e9b949; --goldsoft:#f4d684;
+    /* physics-variable colour system (equation letter = slider = trace) */
+    --v:#38bdf8; --r:#34d399; --a:#fbbf24; --mu:#c084fc; --t:#fb7185; --d:#fb923c; --R:#e9b949;
+    --turn:#facc15; --brake:#f87171; --accel:#4ade80;
+    --road:#1b2336;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;padding:0}
+  body{background:radial-gradient(1500px 800px at 50% -10%, #14203a 0%, var(--bg) 60%) fixed;
+    color:var(--text);
+    font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.45;-webkit-font-smoothing:antialiased;overflow:hidden;
+    display:flex;flex-direction:column}
+  .serif{font-family:Georgia,"Iowan Old Style","Times New Roman",serif}
+  .wrap{max-width:1720px;width:100%;margin:0 auto;padding:16px 30px 12px;
+    flex:1;display:flex;flex-direction:column;min-height:0}
+
+  /* ---- header / plaque ---- */
+  header{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;
+    border-bottom:1px solid var(--edge);padding-bottom:12px;flex:0 0 auto}
+  header h1{font-family:Georgia,serif;font-size:31px;margin:0;letter-spacing:.2px;font-weight:600}
+  header h1 .accent{color:var(--gold)}
+  header .kicker{font-size:12px;letter-spacing:3.5px;text-transform:uppercase;color:var(--gold);margin-bottom:4px}
+  header .disc{font-size:14.5px;color:var(--muted);text-align:right;white-space:nowrap}
+  header .disc b{color:var(--text);font-weight:600}
+
+  /* ---- tabs ---- */
+  .tabs{display:flex;gap:7px;margin:12px 0 13px;flex-wrap:wrap;flex:0 0 auto}
+  .tab{appearance:none;background:var(--panel2);border:1px solid var(--edge);color:var(--muted);
+    font-size:14.5px;padding:10px 15px;cursor:pointer;border-radius:10px;font-weight:600;
+    display:flex;align-items:center;gap:9px;transition:.15s}
+  .tab:hover{color:var(--text);border-color:var(--edge2)}
+  .tab.active{color:#1a1300;background:linear-gradient(180deg,var(--goldsoft),var(--gold));border-color:var(--gold)}
+  .tab .n{display:inline-flex;width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.06);
+    align-items:center;justify-content:center;font-size:12.5px;color:var(--gold)}
+  .tab.active .n{background:rgba(0,0,0,.18);color:#1a1300}
+
+  /* ---- panel host fills remaining viewport ---- */
+  .host{flex:1 1 auto;min-height:0;position:relative}
+  .panel{position:absolute;inset:0;display:none}
+  .panel.active{display:flex;flex-direction:column;min-height:0;animation:fade .25s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+
+  .exhibit{flex:1;min-height:0;display:grid;grid-template-columns:1.32fr .68fr;gap:18px}
+  @media(max-width:900px){.exhibit{grid-template-columns:1fr}}
+  /* ---- touch / small screens (iPad, iPhone, Android): scrollable, stacked,
+     canvases get real heights so the animations actually have a box to draw in ---- */
+  @media (any-pointer:coarse), (max-width:1024px){
+    html,body{height:auto}
+    body{overflow:auto;display:block}
+    .wrap{height:auto;display:block;min-height:100svh;padding:12px 16px 28px}
+    .host{position:static}
+    .panel{position:static;display:none}
+    .panel.active{display:block}
+    .exhibit{display:block}
+    .card{margin-bottom:14px}
+    .stage canvas{height:60vw;max-height:460px;min-height:240px}
+    .side canvas{height:46vw;max-height:300px;min-height:180px}
+    .eq{font-size:25px;padding:14px}
+    .plaque h2{font-size:24px}
+  }
+  @media (max-width:560px){              /* phones: stack the header so nothing clips */
+    header{flex-direction:column;align-items:flex-start;gap:5px}
+    header h1{font-size:23px}
+    header .disc{white-space:normal;text-align:left}
+  }
+  .card{background:var(--panel);border:1px solid var(--edge);border-radius:16px;padding:16px 20px;
+    display:flex;flex-direction:column;min-height:0}
+  .plaque{display:flex;align-items:baseline;gap:12px;margin:0 0 10px;flex:0 0 auto}
+  .plaque .exno{font-size:11px;letter-spacing:2.5px;text-transform:uppercase;color:var(--gold);
+    border:1px solid var(--edge2);border-radius:20px;padding:4px 11px;white-space:nowrap}
+  .plaque h2{font-family:Georgia,serif;font-size:27px;margin:0;font-weight:600;letter-spacing:.2px}
+  canvas{display:block;width:100%;border-radius:10px;background:var(--panel2)}
+  .stage canvas{flex:1 1 auto;min-height:220px}
+  .legend{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;margin-top:10px;color:var(--muted);flex:0 0 auto}
+  .legend span{display:inline-flex;align-items:center;gap:7px}
+  .dot{width:15px;height:4px;border-radius:2px;display:inline-block}
+
+  .side{display:flex;flex-direction:column;gap:14px;min-height:0}
+  .side canvas{flex:1 1 auto;min-height:150px}
+  .hook{margin:0;font-size:16px;color:var(--muted);flex:0 0 auto}
+  .hook b{color:var(--text)}
+  .eq{font-family:"SFMono-Regular",ui-monospace,Menlo,Consolas,monospace;
+    background:var(--panel2);border:1px solid var(--edge2);border-radius:12px;
+    padding:18px 16px;font-size:30px;text-align:center;color:#fff;letter-spacing:.5px;flex:0 0 auto}
+  .eq sub{font-size:.6em} .eq sup{font-size:.6em}
+  .eq .frac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:0 .2em}
+  .eq .frac>.num{padding:0 .45em .12em}
+  .eq .frac>.den{padding:.14em .45em 0;border-top:2.5px solid currentColor;width:100%;text-align:center}
+  .eq .rad{display:inline-flex;align-items:stretch;vertical-align:middle}
+  .eq .rad>.rsign{font-size:1.5em;line-height:.95;margin-right:1px}
+  .eq .rad>.body{border-top:2.5px solid currentColor;padding:.2em .3em 0}
+  .controls{display:flex;flex-direction:column;gap:14px;flex:0 0 auto}
+  .ctl label{display:flex;justify-content:space-between;align-items:baseline;font-size:15px;color:var(--muted);margin-bottom:6px;font-weight:600}
+  .ctl label b{font-variant-numeric:tabular-nums;font-size:20px;color:var(--text)}
+  input[type=range]{width:100%;height:8px;border-radius:6px;cursor:pointer}
+  .take{font-size:16px;border-left:4px solid var(--gold);padding:9px 0 9px 14px;color:#fff;flex:0 0 auto}
+  .btn{background:linear-gradient(180deg,var(--goldsoft),var(--gold));color:#1a1300;border:none;
+    border-radius:10px;padding:12px 20px;font-weight:700;cursor:pointer;font-size:15px}
+  .btn.ghost{background:var(--panel2);color:var(--text);border:1px solid var(--edge2)}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;flex:0 0 auto}
+  .verdict{font-size:15px;background:var(--panel2);border:1px solid var(--edge);border-radius:10px;padding:12px 14px;flex:0 0 auto}
+  .pill{display:inline-block;padding:3px 11px;border-radius:20px;font-size:13px;font-weight:700}
+  .muted{color:var(--muted)} .small{font-size:14px}
+  .footer{flex:0 0 auto;text-align:center;font-size:14px;color:var(--muted);
+    border-top:1px solid var(--edge);padding-top:10px;margin-top:10px}
+  table.read{width:100%;border-collapse:collapse;font-size:14px}
+  table.read th,table.read td{text-align:right;padding:6px 7px;border-bottom:1px solid var(--edge);font-variant-numeric:tabular-nums}
+  table.read th:first-child,table.read td:first-child{text-align:left}
+  table.read th{color:var(--muted);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.4px}
+  tr.win{background:rgba(233,185,73,.13)}
+  /* variable colours */
+  .vv{color:var(--v)} .vr{color:var(--r)} .va{color:var(--a)} .vmu{color:var(--mu)}
+  .vt{color:var(--t)} .vd{color:var(--d)} .vR{color:var(--R)}
+  .vturn{color:var(--turn)} .vlong{color:var(--accel)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="kicker">A Racing-Physics Museum</div>
+      <h1 class="serif">The Physics of the <span class="accent">Fast Line</span></h1>
+    </div>
+    <div class="disc">One set of laws, every sport on the edge of grip:<br>
+      <b>⛸ speed skating · 🚴 cycling · 🏍 motorcycling · 🏎 racing</b></div>
+  </header>
+
+  <div class="tabs" id="tabs">
+    <button class="tab active"><span class="n">1</span>The Inward Pull</button>
+    <button class="tab"><span class="n">2</span>The Grip Ceiling</button>
+    <button class="tab"><span class="n">3</span>Over the Limit</button>
+    <button class="tab"><span class="n">4</span>Stop</button>
+    <button class="tab"><span class="n">5</span>Go</button>
+    <button class="tab"><span class="n">6</span>One Grip, Three Jobs</button>
+    <button class="tab"><span class="n">7</span>Tight Is Quick</button>
+    <button class="tab"><span class="n">8</span>The Racing Line</button>
+  </div>
+
+  <div class="host">
+  <!-- ============ EXHIBIT 1 — centripetal acceleration ============ -->
+  <section class="panel active" id="panel0">
+    <div class="exhibit">
+      <div class="card stage">
+        <div class="plaque"><span class="exno">Exhibit 1</span><h2 class="serif">The Inward Pull</h2></div>
+        <canvas id="scene1" height="360"></canvas>
+        <div class="legend">
+          <span><span class="dot" style="background:var(--v)"></span>velocity v (tangent)</span>
+          <span><span class="dot" style="background:var(--a)"></span>acceleration a (toward centre)</span>
+        </div>
+      </div>
+      <div class="side">
+        <p class="hook">Anything rounding a curve is constantly yanked toward the centre — even at steady speed, because its <b>direction</b> keeps changing. A skater crossing over, a cyclist on the velodrome, a rider mid-corner: same tug.</p>
+        <div class="eq"><span class="va">a</span> = <span class="frac"><span class="num"><span class="vv">v</span><sup>2</sup></span><span class="den"><span class="vr">r</span></span></span></div>
+        <div class="controls">
+          <div class="ctl"><label><span class="vv">speed&nbsp;v</span> <b id="lab_v1">18 m/s</b></label>
+            <input type="range" id="ex_v1" min="4" max="26" value="18" step="1" style="accent-color:var(--v)"></div>
+          <div class="ctl"><label><span class="vr">radius&nbsp;r</span> <b id="lab_r1">30 m</b></label>
+            <input type="range" id="ex_r1" min="10" max="60" value="30" step="1" style="accent-color:var(--r)"></div>
+        </div>
+        <canvas id="graph1" height="156"></canvas>
+        <div class="take">Double the <span class="vv">speed</span> and the pull <b>quadruples</b> (the v²). Tighten the <span class="vr">radius</span> and it climbs too.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ EXHIBIT 2 — grip ceiling ============ -->
+  <section class="panel" id="panel1">
+    <div class="exhibit">
+      <div class="card stage">
+        <div class="plaque"><span class="exno">Exhibit 2</span><h2 class="serif">The Grip Ceiling</h2></div>
+        <canvas id="scene2" height="360"></canvas>
+        <div class="legend">
+          <span><span class="dot" style="background:var(--mu)"></span>grip available (the ceiling)</span>
+          <span><span class="dot" style="background:var(--a)"></span>turning force needed (v²/r)</span>
+          <span><span class="dot" style="background:var(--brake)"></span>need &gt; grip → skid out</span>
+        </div>
+      </div>
+      <div class="side">
+        <p class="hook">The inward pull from Exhibit 1 must be <b>supplied by friction</b>, and friction has a hard <b>ceiling</b>. The corner is fixed — just push the <b>speed</b>. The force you need climbs with v², the grip stays put… and the instant the demand crosses the ceiling, you <b>skid</b>.</p>
+        <div class="eq"><span class="frac"><span class="num"><span class="vv">v</span><sup>2</sup></span><span class="den"><span class="vr">r</span></span></span> &nbsp;≤&nbsp; <span style="color:var(--mu)">grip</span></div>
+        <div class="controls">
+          <div class="ctl"><label><span class="vv">speed&nbsp;v</span> <b id="lab_v2">18 m/s</b></label>
+            <input type="range" id="ex_v2" min="5" max="34" value="18" step="1" style="accent-color:var(--v)"></div>
+        </div>
+        <canvas id="graph2" height="150"></canvas>
+        <div class="take" id="take2"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ EXHIBIT 3 — time in the turn ============ -->
+  <section class="panel" id="panel2">
+    <div class="exhibit">
+      <div class="card stage">
+        <div class="plaque"><span class="exno">Exhibit 7</span><h2 class="serif">Tight Is Quick</h2></div>
+        <canvas id="scene3" height="360"></canvas>
+        <div class="legend">
+          <span><span class="dot" style="background:var(--v)"></span>speed of each turn</span>
+          <span><span class="dot" style="background:var(--t)"></span>time to get through it</span>
+          <span><span class="dot" style="background:var(--turn)"></span>the radius you picked</span>
+        </div>
+      </div>
+      <div class="side">
+        <p class="hook">Here are several 180° turns of different radius, each taken flat-out at the grip limit. Bigger turns let you go faster — but you drive much farther around. For the <b>corner on its own</b>, time wins by going tight.</p>
+        <div class="eq"><span class="vt">t</span> = π<span class="rad"><span class="rsign">√</span><span class="body"><span class="frac"><span class="num"><span style="color:var(--turn)">r</span></span><span class="den">grip</span></span></span></span></div>
+        <div class="controls">
+          <div class="ctl"><label><span style="color:var(--turn)">radius&nbsp;r</span> <b id="lab_r3">30 m</b></label>
+            <input type="range" id="ex_r3" min="12" max="64" value="30" step="1" style="accent-color:#facc15"></div>
+        </div>
+        <canvas id="graph3" height="170"></canvas>
+        <div class="take">The <span class="vt">time</span> curve only ever <b>rises</b> with <span style="color:var(--turn)">radius</span> — so through a lone 180° corner the <b>tightest line is the shortest path AND the quickest</b> way around.</div>
+        <div class="take" style="border-left-color:var(--brake);background:rgba(248,113,113,.09);border-radius:0 8px 8px 0;padding:11px 14px;margin-top:9px">
+          <span style="font-size:24px;font-weight:800;color:var(--brake);letter-spacing:.5px">BUT…</span>
+          that's the corner <i>all by itself</i>. On a real <b>race course</b> the tight line is <b>not</b> the fastest — astonishingly, a <b>wider</b> line gets you around quicker.
+          <b style="color:var(--R)">The Racing Line</b> (next) brings the physics into focus and shows why the <i>tightest</i> corner isn't the <i>best</i> corner.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ EXHIBIT 4 — racing line + gates ============ -->
+  <section class="panel" id="panel3">
+    <div class="exhibit">
+      <div class="card stage">
+        <div class="plaque"><span class="exno">Exhibit 8</span><h2 class="serif">The Racing Line</h2></div>
+        <canvas id="scene4" height="360"></canvas>
+        <div class="legend">
+          <span><span class="dot" style="background:#f87171"></span>inside</span>
+          <span><span class="dot" style="background:#60a5fa"></span>outside</span>
+          <span><span class="dot" style="background:#facc15"></span>racing line</span>
+          <span><span class="dot" style="background:#fff"></span>gates (start/finish)</span>
+        </div>
+      </div>
+      <div class="side">
+        <p class="hook">A real track has <b>width</b>. Timed between the two fixed gates, you can swing wide-apex-wide and trace an arc with a <b>bigger radius than the corner itself</b>. The <span style="color:#facc15">racing line</span> drives a little farther, but so much faster it wins on time. A crit cyclist, a downhill skier and a kart all do this.</p>
+        <div class="controls">
+          <div class="ctl"><label>track width&nbsp;w <b id="lab_w4">12 m</b></label>
+            <input type="range" id="ex_w4" min="2" max="26" value="12" step="1" style="accent-color:#8aa0c4"></div>
+          <div class="ctl"><label>corner angle&nbsp;θ <b id="lab_th4">90°</b></label>
+            <input type="range" id="ex_th4" min="40" max="160" value="90" step="1" style="accent-color:#8aa0c4"></div>
+        </div>
+        <canvas id="graph4" height="220"></canvas>
+        <div class="take">More <b>distance</b>, but much more <b>speed</b> — so the least <b>time</b>. The widest line wins, and its lead grows with track width.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ EXHIBIT 5 — braking ============ -->
+  <section class="panel" id="panel4">
+    <div class="exhibit">
+      <div class="card stage">
+        <div class="plaque"><span class="exno">Exhibit 4</span><h2 class="serif">Stop</h2></div>
+        <canvas id="scene5" height="360"></canvas>
+        <div class="legend">
+          <span><span class="dot" style="background:var(--v)"></span>speed v at the brake point</span>
+          <span><span class="dot" style="background:var(--d)"></span>distance d to a stop</span>
+        </div>
+      </div>
+      <div class="side">
+        <p class="hook">The very same grip that pulls you sideways can also <b>slow you down</b> — but it's one shared ceiling, μg. Whether it's a skater's hockey-stop or a bike hauled down for a hairpin, stopping from speed costs distance.</p>
+        <div class="eq"><span class="vd">d</span> = <span class="frac"><span class="num"><span class="vv">v</span><sup>2</sup></span><span class="den">2·<span style="color:var(--mu)">grip</span></span></span></div>
+        <div class="controls">
+          <div class="ctl"><label><span class="vv">speed&nbsp;v</span> <b id="lab_v5">25 m/s</b></label>
+            <input type="range" id="ex_v5" min="10" max="40" value="25" step="1" style="accent-color:var(--v)"></div>
+        </div>
+        <canvas id="graph5" height="156"></canvas>
+        <div class="take">Stopping <span class="vd">distance</span> grows with the <b>square</b> of <span class="vv">speed</span> — and it spends the exact grip a corner is about to need.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ EXHIBIT 6 — traction circle / oval ============ -->
+  <section class="panel" id="panel5">
+    <div class="exhibit">
+      <div class="card stage">
+        <div class="plaque"><span class="exno">Exhibit 6</span><h2 class="serif">One Grip, Three Jobs</h2></div>
+        <canvas id="scene6" height="300"></canvas>
+        <div class="legend">
+          <span><span class="dot" style="background:var(--brake)"></span>braking</span>
+          <span><span class="dot" style="background:var(--turn)"></span>cornering</span>
+          <span><span class="dot" style="background:var(--accel)"></span>accelerating</span>
+        </div>
+      </div>
+      <div class="side">
+        <p class="hook">Turning, braking and accelerating all draw on <b>one</b> grip budget. A great athlete keeps it <b>100% full</b> the whole lap — only rotating which way it points.</p>
+        <canvas id="graph6" height="170"></canvas>
+        <div id="read6" class="small"></div>
+        <div class="row"><button class="btn" id="ex6play">⏸ Pause</button>
+          <span class="small muted">The bar never drops below full — the colours just trade places.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ EXHIBIT 7 — over the limit (crash) ============ -->
+  <section class="panel" id="panel6">
+    <div class="exhibit">
+      <div class="card stage">
+        <div class="plaque"><span class="exno">Exhibit 3</span><h2 class="serif">Over the Limit</h2></div>
+        <canvas id="scene7" height="360"></canvas>
+        <div class="legend">
+          <span><span class="dot" style="background:var(--accel)"></span>makes the corner</span>
+          <span><span class="dot" style="background:var(--brake)"></span>too fast — into the wall</span>
+          <span><span class="dot" style="background:var(--R)"></span>the line you should take</span>
+        </div>
+      </div>
+      <div class="side">
+        <p class="hook">The finale — ignore everything so far. You brake flat-out, but still arrive at the corner <b>over the grip ceiling</b>. You can't slow <i>and</i> turn at once, the tightest arc you can hold is too wide… and the wall is right there. The bar shows the turn's demand at the moment you turn in.</p>
+        <div class="eq"><span class="frac"><span class="num"><span class="vv">v</span><sup>2</sup></span><span class="den"><span class="vr">r</span></span></span> &nbsp;≤&nbsp; <span style="color:var(--mu)">grip</span></div>
+        <div class="controls">
+          <div class="ctl"><label><span class="vv">entry speed&nbsp;v</span> <b id="lab_v7">42 m/s</b></label>
+            <input type="range" id="ex_v7" min="12" max="60" value="42" step="1" style="accent-color:var(--v)"></div>
+        </div>
+        <div class="row"><button class="btn" id="ex7go">▶ Drive it</button>
+          <button class="btn ghost" id="ex7reset">Replay</button></div>
+        <canvas id="graph7" height="150"></canvas>
+        <div class="verdict" id="verd7"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ EXHIBIT — Go (launch / acceleration) ============ -->
+  <section class="panel" id="panel7">
+    <div class="exhibit">
+      <div class="card stage">
+        <div class="plaque"><span class="exno">Exhibit 5</span><h2 class="serif">Go</h2></div>
+        <canvas id="goScene" height="360"></canvas>
+        <div class="legend">
+          <span><span class="dot" style="background:var(--accel)"></span>drive force (the grip)</span>
+          <span><span class="dot" style="background:var(--v)"></span>speed built up</span>
+          <span><span class="dot" style="background:var(--d)"></span>launch distance d</span>
+        </div>
+      </div>
+      <div class="side">
+        <p class="hook">The same grip that stops you also <b>launches</b> you. The tyres can only push so hard before they spin — so the quickest getaway uses exactly <b>μg</b>. Give it room and that steady shove keeps stacking up speed.</p>
+        <div class="eq"><span class="vv">v</span> = <span class="rad"><span class="rsign">√</span><span class="body">2·<span style="color:var(--mu)">grip</span>·<span class="vd">d</span></span></span></div>
+        <div class="controls">
+          <div class="ctl"><label><span class="vd">launch distance&nbsp;d</span> <b id="go_dlab">60 m</b></label>
+            <input type="range" id="go_d" min="10" max="140" value="60" step="2" style="accent-color:var(--d)"></div>
+        </div>
+        <canvas id="goGraph" height="156"></canvas>
+        <div class="take">Speed builds with the <b>square root</b> of <span class="vd">distance</span> — the first metres add the most; later it takes ever more room to gain the same km/h.</div>
+      </div>
+    </div>
+  </section>
+
+  </div><!-- /host -->
+
+  <div class="footer">
+    From the speed-skating oval to the velodrome to the racetrack, the fastest path obeys one rule:
+    <b style="color:var(--gold)">respect the grip, and spend it where it pays.</b>
+  </div>
+</div>
+
+<script>
+"use strict";
+const G=9.81;
+const C={v:'#38bdf8',r:'#34d399',a:'#fbbf24',mu:'#c084fc',t:'#fb7185',d:'#fb923c',R:'#e9b949',
+  turn:'#facc15',brake:'#f87171',accel:'#4ade80',inside:'#f472b6',
+  text:'#e9eef7',muted:'#93a3bd',grid:'#26314a',road:'#1b2336',edge:'#33415f',ink:'#0a0e18'};
+
+/* ---------- shared canvas helpers ---------- */
+function setup(cv){
+  const dpr=window.devicePixelRatio||1;
+  const cssW=cv.clientWidth||cv.parentElement.clientWidth||300;
+  const cssH=cv.clientHeight||220;            // flex layout drives the height
+  cv.width=Math.max(1,Math.round(cssW*dpr));
+  cv.height=Math.max(1,Math.round(cssH*dpr));
+  const ctx=cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return {ctx,w:cssW,h:cssH};
+}
+function fitter(pts,w,h,pad){
+  let a=1e9,b=-1e9,c=1e9,d=-1e9;
+  for(const p of pts){a=Math.min(a,p.x);b=Math.max(b,p.x);c=Math.min(c,p.y);d=Math.max(d,p.y);}
+  const s=Math.min((w-2*pad)/Math.max(1e-6,b-a),(h-2*pad)/Math.max(1e-6,d-c));
+  const ox=pad+((w-2*pad)-s*(b-a))/2-s*a, oy=h-pad-((h-2*pad)-s*(d-c))/2+s*c;
+  return {x:x=>ox+s*x,y:y=>oy-s*y,s};
+}
+function fmt(n,d=0){return n.toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d});}
+function arrow(ctx,x1,y1,x2,y2,col,wid){
+  ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=wid;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+  const ang=Math.atan2(y2-y1,x2-x1),hl=7+wid*1.3;
+  ctx.beginPath();ctx.moveTo(x2,y2);
+  ctx.lineTo(x2-hl*Math.cos(ang-0.42),y2-hl*Math.sin(ang-0.42));
+  ctx.lineTo(x2-hl*Math.cos(ang+0.42),y2-hl*Math.sin(ang+0.42));
+  ctx.closePath();ctx.fill();
+}
+function rr(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+/* side-view bicycle, oriented along ang, wheels on the line; spin rotates the spokes */
+function drawBike(ctx,x,y,ang,W,spin,col){
+  const rw=W*0.24, wb=W*0.72;
+  ctx.save();ctx.translate(x,y);ctx.rotate(ang);
+  for(const wx of [-wb/2,wb/2]){
+    ctx.strokeStyle='#11161f';ctx.lineWidth=W*0.07;ctx.beginPath();ctx.arc(wx,0,rw,0,7);ctx.stroke();
+    ctx.save();ctx.translate(wx,0);ctx.rotate(spin);
+    ctx.strokeStyle='rgba(220,230,245,.55)';ctx.lineWidth=1.2;
+    for(let k=0;k<6;k++){const a=k/6*6.283;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(rw*0.85*Math.cos(a),rw*0.85*Math.sin(a));ctx.stroke();}
+    ctx.restore();
+  }
+  const seat={x:-wb*0.14,y:-rw*1.55}, bar={x:wb*0.34,y:-rw*1.45}, bb={x:-wb*0.04,y:0};
+  ctx.strokeStyle=col;ctx.lineWidth=W*0.055;ctx.lineCap='round';ctx.lineJoin='round';
+  ctx.beginPath();
+  ctx.moveTo(-wb/2,0);ctx.lineTo(seat.x,seat.y);ctx.lineTo(bb.x,bb.y);ctx.lineTo(-wb/2,0);
+  ctx.moveTo(seat.x,seat.y);ctx.lineTo(bar.x,bar.y);ctx.lineTo(wb/2,0);ctx.lineTo(bb.x,bb.y);
+  ctx.stroke();
+  ctx.beginPath();ctx.moveTo(seat.x-W*0.07,seat.y);ctx.lineTo(seat.x+W*0.05,seat.y);ctx.stroke();        // saddle
+  ctx.beginPath();ctx.moveTo(bar.x,bar.y);ctx.lineTo(bar.x+W*0.09,bar.y-W*0.03);ctx.stroke();           // handlebar
+  ctx.restore();
+}
+/* front-view race car; tilts when skidding (like the old box) */
+function drawCarFront(ctx,x,y,W,tilt){
+  const H=W*0.72;
+  ctx.save();ctx.translate(x,y);ctx.rotate(tilt||0);
+  // front wing (wide, low) + endplates
+  ctx.fillStyle='#c81e2e';rr(ctx,-W*0.6,H*0.30,W*1.2,H*0.12,3);ctx.fill();
+  ctx.fillStyle='#9a1622';rr(ctx,-W*0.62,H*0.18,W*0.06,H*0.3,2);ctx.fill();rr(ctx,W*0.56,H*0.18,W*0.06,H*0.3,2);ctx.fill();
+  // front tyres (big, both sides) with hub highlight
+  ctx.fillStyle='#0c0f17';rr(ctx,-W*0.62,-H*0.12,W*0.22,H*0.42,6);ctx.fill();rr(ctx,W*0.40,-H*0.12,W*0.22,H*0.42,6);ctx.fill();
+  ctx.fillStyle='#222b3c';rr(ctx,-W*0.585,-H*0.04,W*0.10,H*0.26,3);ctx.fill();rr(ctx,W*0.435,-H*0.04,W*0.10,H*0.26,3);ctx.fill();
+  // suspension arms
+  ctx.strokeStyle='#9aa6bd';ctx.lineWidth=Math.max(1.5,W*0.013);
+  ctx.beginPath();ctx.moveTo(-W*0.46,H*0.04);ctx.lineTo(-W*0.1,0);ctx.moveTo(W*0.46,H*0.04);ctx.lineTo(W*0.1,0);ctx.stroke();
+  // nose cone (tapers up)
+  ctx.fillStyle='#e6243a';ctx.strokeStyle='#f4f6fb';ctx.lineWidth=1.6;
+  ctx.beginPath();ctx.moveTo(-W*0.17,H*0.34);ctx.lineTo(W*0.17,H*0.34);ctx.lineTo(W*0.12,-H*0.14);
+  ctx.quadraticCurveTo(0,-H*0.26,-W*0.12,-H*0.14);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.fillStyle='#fff';rr(ctx,-W*0.03,-H*0.1,W*0.06,H*0.42,1);ctx.fill();                          // nose stripe
+  // halo + helmet
+  ctx.strokeStyle='#cfd6e4';ctx.lineWidth=Math.max(2.4,W*0.022);
+  ctx.beginPath();ctx.arc(0,-H*0.14,W*0.17,Math.PI*1.02,Math.PI*1.98);ctx.stroke();               // halo hoop
+  ctx.fillStyle='#0e1422';ctx.beginPath();ctx.arc(0,-H*0.13,W*0.135,0,7);ctx.fill();               // cockpit
+  ctx.fillStyle='#2f7bff';ctx.beginPath();ctx.arc(0,-H*0.13,W*0.092,0,7);ctx.fill();               // helmet
+  ctx.fillStyle='#dfe7f5';rr(ctx,-W*0.092,-H*0.155,W*0.184,W*0.032,1);ctx.fill();                  // visor
+  ctx.restore();
+}
+/* top-view Formula 1 car with 4 outboard wheels, oriented along ang (nose = +x) */
+function drawCarTop(ctx,x,y,ang,W,bodyCol){
+  const L=W, Wd=W*0.17, tw=L*0.24, tt=L*0.105, wy=Wd+tt*0.7+L*0.02, col=bodyCol||'#e6243a';
+  ctx.save();ctx.translate(x,y);ctx.rotate(ang);
+  // tyres (4, outboard)
+  ctx.fillStyle='#0c0f17';
+  [[L*0.28,-wy],[L*0.28,wy],[-L*0.30,-wy],[-L*0.30,wy]].forEach(p=>{rr(ctx,p[0]-tw/2,p[1]-tt/2,tw,tt,3);ctx.fill();});
+  // wings
+  ctx.fillStyle=col;
+  rr(ctx,-L*0.52,-(wy+tt*0.3),L*0.09,2*(wy+tt*0.3),2);ctx.fill();   // rear wing
+  rr(ctx,L*0.40,-wy*0.9,L*0.08,wy*1.8,2);ctx.fill();                // front wing
+  // body (nose at +x)
+  ctx.fillStyle=col;ctx.strokeStyle='#f4f6fb';ctx.lineWidth=1.4;
+  ctx.beginPath();
+  ctx.moveTo(L*0.5,0);
+  ctx.quadraticCurveTo(L*0.30,-Wd*0.7,L*0.06,-Wd);
+  ctx.lineTo(-L*0.34,-Wd);
+  ctx.quadraticCurveTo(-L*0.5,-Wd*0.7,-L*0.48,0);
+  ctx.quadraticCurveTo(-L*0.5,Wd*0.7,-L*0.34,Wd);
+  ctx.lineTo(L*0.06,Wd);
+  ctx.quadraticCurveTo(L*0.30,Wd*0.7,L*0.5,0);
+  ctx.closePath();ctx.fill();ctx.stroke();
+  // cockpit + halo + centre stripe
+  ctx.fillStyle='#fff';rr(ctx,-L*0.34,-Wd*0.22,L*0.4,Wd*0.44,1);ctx.fill();
+  ctx.fillStyle='#0e1422';ctx.beginPath();ctx.ellipse(L*0.0,0,L*0.09,Wd*0.66,0,0,7);ctx.fill();
+  ctx.fillStyle='#2f7bff';ctx.beginPath();ctx.ellipse(L*0.0,0,L*0.05,Wd*0.4,0,0,7);ctx.fill();
+  ctx.restore();
+}
+/* reusable single-curve graph with colour-coded axes + live marker */
+function drawGraph(cv,cfg){
+  const {ctx,w,h}=setup(cv); ctx.clearRect(0,0,w,h);
+  const padL=70,padB=40,padT=16,padR=18;
+  const {xMin,xMax,fn,xNow,curve,xLabel,yLabel,xCol,yCol}=cfg;
+  let yMax=cfg.yMaxFixed;
+  if(yMax==null){yMax=0;for(let i=0;i<=160;i++){yMax=Math.max(yMax,fn(xMin+(xMax-xMin)*i/160));}yMax=yMax*1.12||1;}
+  const X=x=>padL+(w-padL-padR)*(x-xMin)/(xMax-xMin);
+  const Y=y=>padT+(h-padT-padB)*(1-y/yMax);
+  ctx.font='13px Inter';ctx.textAlign='center';
+  for(let k=0;k<=4;k++){const gx=xMin+(xMax-xMin)*k/4;
+    ctx.strokeStyle=C.grid;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(X(gx),padT);ctx.lineTo(X(gx),h-padB);ctx.stroke();
+    ctx.fillStyle=C.muted;ctx.fillText(fmt(gx,(xMax-xMin)<=4?1:0),X(gx),h-padB+18);}
+  ctx.textAlign='right';
+  for(let k=0;k<=4;k++){const gy=yMax*k/4;
+    ctx.strokeStyle=C.grid;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(padL,Y(gy));ctx.lineTo(w-padR,Y(gy));ctx.stroke();
+    ctx.fillStyle=C.muted;ctx.fillText(fmt(gy,gy<10?1:0),padL-9,Y(gy)+4);}
+  ctx.textAlign='center';ctx.font='600 15px Inter';
+  ctx.fillStyle=xCol;ctx.fillText(xLabel,(w+padL)/2,h-7);
+  ctx.save();ctx.translate(18,(h-padB+padT)/2);ctx.rotate(-Math.PI/2);ctx.fillStyle=yCol;ctx.fillText(yLabel,0,0);ctx.restore();
+  ctx.textAlign='left';
+  ctx.beginPath();for(let i=0;i<=160;i++){const x=xMin+(xMax-xMin)*i/160;const xx=X(x),yy=Y(fn(x));i===0?ctx.moveTo(xx,yy):ctx.lineTo(xx,yy);}
+  ctx.strokeStyle=curve;ctx.lineWidth=3;ctx.lineCap='round';ctx.stroke();
+  if(xNow!=null){const xx=X(xNow),yy=Y(fn(xNow));
+    ctx.strokeStyle='rgba(255,255,255,.4)';ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(xx,padT);ctx.lineTo(xx,h-padB);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle=curve;ctx.beginPath();ctx.arc(xx,yy,5,0,7);ctx.fill();ctx.strokeStyle=C.ink;ctx.lineWidth=2;ctx.stroke();}
+}
+/* draw a U-turn (180° arc opening left) into world-space, returns nothing */
+function uTurnPts(O,r){const o=[];for(let i=0;i<=70;i++){const a=-Math.PI/2+Math.PI*i/70;o.push({x:O.x+r*Math.cos(a),y:O.y+r*Math.sin(a)});}return o;}
+
+/* ====================================================================
+   EXHIBIT registry: each module = {animated, draw(t)}
+   ==================================================================== */
+const EX=[];
+
+/* ---------- Exhibit 1 : centripetal a = v^2/r (shown in g) ---------- */
+(function(){
+  const sc=document.getElementById('scene1'), gr=document.getElementById('graph1');
+  const v1=document.getElementById('ex_v1'), r1=document.getElementById('ex_r1');
+  const AMAX_G=7;                                   // fixed graph ceiling, in g
+  function draw(t){
+    const v=+v1.value, r=+r1.value, aG=v*v/r/G;
+    document.getElementById('lab_v1').textContent=v+' m/s';
+    document.getElementById('lab_r1').textContent=r+' m';
+    const {ctx,w,h}=setup(sc); ctx.clearRect(0,0,w,h);
+    const cx=w/2, cy=h/2, maxR=Math.min(w,h)*0.33;
+    const fr=(r-(+r1.min))/((+r1.max)-(+r1.min));
+    const Rp=maxR*(0.30+0.70*fr);                   // drawn circle GROWS with radius
+    ctx.beginPath();ctx.arc(cx,cy,Rp,0,7);ctx.strokeStyle=C.road;ctx.lineWidth=20;ctx.stroke();
+    ctx.fillStyle=C.muted;ctx.beginPath();ctx.arc(cx,cy,3,0,7);ctx.fill();
+    const om=Math.min(1.5,Math.max(0.3,v/r)), ph=(t||0)*om;
+    const px=cx+Rp*Math.cos(ph), py=cy+Rp*Math.sin(ph);
+    const tang={x:-Math.sin(ph),y:Math.cos(ph)}, inw={x:cx-px,y:cy-py}, il=Math.hypot(inw.x,inw.y);
+    const outw={x:-inw.x/il,y:-inw.y/il};           // radially outward unit
+    const La=maxR*Math.min(1.0,aG/AMAX_G), Lv=maxR*0.5*Math.min(1,v/26);
+    // radius — green dashed line from centre to the dot
+    ctx.strokeStyle=C.r;ctx.setLineDash([7,6]);ctx.lineWidth=2.5;
+    ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(px,py);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle=C.r;ctx.font='600 15px Inter';ctx.fillText('r = '+r+' m',(cx+px)/2+tang.x*12-10,(cy+py)/2+tang.y*12);
+    // velocity (tangent)
+    arrow(ctx,px,py,px+tang.x*Lv,py+tang.y*Lv,C.v,4);
+    // bicycle riding the track — oriented along the tangent, wheels on the line, spinning
+    const bW=Math.min(w,h)*0.15;
+    drawBike(ctx,px,py,Math.atan2(tang.y,tang.x),bW,ph*Rp/(bW*0.24),'#ef4444');
+    // centripetal (from OUTSIDE pushing in) — drawn ON TOP of the icon, head at the marker
+    arrow(ctx,px+outw.x*La,py+outw.y*La,px,py,C.a,4);
+    let lx=px+outw.x*(La+20),ly=py+outw.y*(La+20);
+    lx=Math.max(50,Math.min(w-50,lx));ly=Math.max(24,Math.min(h-12,ly));
+    ctx.textAlign='center';ctx.fillStyle=C.a;ctx.font='700 22px Inter';ctx.fillText('a = '+fmt(aG,1)+' g',lx,ly);ctx.textAlign='left';
+    drawGraph(gr,{xMin:+v1.min,xMax:+v1.max,xNow:v,fn:x=>x*x/r/G,curve:C.a,yMaxFixed:AMAX_G,
+      xLabel:'speed v (m/s)',yLabel:'acceleration a (g)',xCol:C.v,yCol:C.a});
+  }
+  EX[0]={animated:true,draw};
+})();
+
+/* ---------- Exhibit 2 : grip ceiling — free-body diagram, demand v^2/r vs grip ---------- */
+(function(){
+  const sc=document.getElementById('scene2'), gg=document.getElementById('graph2');
+  const v2=document.getElementById('ex_v2');
+  const r=45, CEIL=G, YMAX_G=3.0;                 // grip ceiling = 1 g, fixed
+  function draw(){
+    const v=+v2.value;
+    const demandG=v*v/r/G, ceilG=CEIL/G, vmax=Math.sqrt(CEIL*r), over=demandG/ceilG;
+    const skid=v>vmax+0.05, col=skid?C.brake:C.accel;
+    document.getElementById('lab_v2').textContent=v+' m/s ('+fmt(v*3.6,0)+' km/h)';
+    /* ---- free-body diagram (rear view): weight down, grip vs needed sideways ---- */
+    const {ctx,w,h}=setup(sc); ctx.clearRect(0,0,w,h);
+    const groundY=h*0.70, by=h*0.42, cx=w*0.52+(skid?Math.min(46,(over-1)*70):0);
+    ctx.fillStyle=C.muted;ctx.font='14px Inter';ctx.fillText('← turn centre',22,by-2);
+    // ground
+    ctx.strokeStyle='#3a466a';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(18,groundY);ctx.lineTo(w-18,groundY);ctx.stroke();
+    if(skid){ctx.strokeStyle='rgba(248,113,113,.5)';ctx.lineWidth=3;ctx.setLineDash([11,9]);
+      ctx.beginPath();ctx.moveTo(cx-90,groundY-3);ctx.lineTo(cx+34,groundY-3);ctx.moveTo(cx-70,groundY+4);ctx.lineTo(cx+44,groundY+4);ctx.stroke();ctx.setLineDash([]);}
+    // race car (front view) — shifts/tilts when skidding, like the old box
+    const carW=Math.min(w,h)*0.27, carH=carW*0.72, gx0=cx-carW*0.5, Larrow=Math.min(w,h)*0.18;
+    drawCarFront(ctx,cx,by,carW,skid?0.12:0);
+    // weight (down) and grip (left) — SAME length ("down force equals grip")
+    arrow(ctx,cx,by+carH*0.5,cx,by+carH*0.5+Larrow,'#aeb6c9',5);
+    ctx.fillStyle=C.muted;ctx.font='600 14px Inter';ctx.textAlign='left';ctx.fillText('weight',cx+10,by+carH*0.5+Larrow*0.55);
+    const y1=by-carH*0.24;
+    arrow(ctx,gx0,y1,gx0-Larrow,y1,C.mu,5);
+    ctx.fillStyle=C.mu;ctx.textAlign='right';ctx.fillText('grip '+ceilG.toFixed(1)+'g',gx0-Larrow-4,y1+5);ctx.textAlign='left';
+    // needed v^2/r — grows with speed, drawn at the SAME scale as grip
+    const y2=by+carH*0.24, endX=Math.max(14,gx0-Larrow*demandG/ceilG);
+    arrow(ctx,gx0,y2,endX,y2,skid?C.brake:C.a,5);
+    ctx.fillStyle=skid?C.brake:C.a;ctx.textAlign='right';ctx.fillText('needs '+demandG.toFixed(2)+'g',Math.max(74,endX)-4,y2+5);ctx.textAlign='left';
+    // status
+    ctx.textAlign='center';ctx.font='800 26px Inter';ctx.fillStyle=col;
+    ctx.fillText(skid?'SKID OUT!':'HOLDS THE TURN',w/2,h-18);ctx.textAlign='left';
+    /* ---- gauge: needed bar vs grip ceiling line, fixed axis ---- */
+    const {ctx:g,w:gw,h:gh}=setup(gg); g.clearRect(0,0,gw,gh);
+    const padT=16,padB=22,padL=46,padR=14, H=gh-padT-padB, Y=val=>padT+H*(1-Math.min(val,YMAX_G)/YMAX_G);
+    g.font='12px Inter';
+    for(let k=0;k<=3;k++){const val=YMAX_G*k/3,yy=Y(val);g.strokeStyle=C.grid;g.lineWidth=1;g.beginPath();g.moveTo(padL,yy);g.lineTo(gw-padR,yy);g.stroke();g.fillStyle=C.muted;g.fillText(val.toFixed(1)+'g',6,yy+4);}
+    const bx=padL+(gw-padL-padR)/2-46, bw2=92, base=Y(0);
+    g.fillStyle=col;g.fillRect(bx,Y(demandG),bw2,base-Y(demandG));
+    g.fillStyle=C.muted;g.font='12px Inter';g.textAlign='center';
+    g.fillText('needed v²/r',bx+bw2/2,base+16);g.fillText(demandG.toFixed(2)+' g',bx+bw2/2,Y(demandG)-6);g.textAlign='left';
+    const cy=Y(ceilG);g.strokeStyle=C.mu;g.lineWidth=2.5;g.setLineDash([8,5]);g.beginPath();g.moveTo(padL,cy);g.lineTo(gw-padR,cy);g.stroke();g.setLineDash([]);
+    g.fillStyle=C.mu;g.font='700 13px Inter';g.fillText('grip ceiling = '+ceilG.toFixed(1)+' g',padL+4,cy-6);
+    /* ---- takeaway ---- */
+    document.getElementById('take2').innerHTML = skid
+      ? `Demand is <b>${((over-1)*100).toFixed(0)}%</b> over the ceiling — the friction simply can't supply it, so you slide off. Ease back below <b>${fmt(vmax*3.6,0)} km/h</b>.`
+      : `Holding — the turn needs <b>${(over*100).toFixed(0)}%</b> of the grip you've got. The ceiling is reached at <b>${fmt(vmax*3.6,0)} km/h</b> (where v²/r = grip). Push past it and there's nothing left.`;
+  }
+  EX[1]={animated:false,draw};
+})();
+
+/* ---------- Exhibit 3 : time in the turn t = pi sqrt(r/mu g) ---------- */
+(function(){
+  const sc=document.getElementById('scene3'), gr=document.getElementById('graph3');
+  const r3=document.getElementById('ex_r3');
+  const RADII=[16,28,42,58], GRIP=G;                 // grip = the fixed ceiling
+  const tOf=r=>Math.PI*Math.sqrt(r/GRIP);
+  function draw(){
+    const rSel=+r3.value, mu=1;
+    document.getElementById('lab_r3').textContent=rSel+' m';
+    const {ctx,w,h}=setup(sc); ctx.clearRect(0,0,w,h);
+    const O={x:0,y:0}, big=Math.max(RADII[RADII.length-1],rSel);
+    const T=fitter(uTurnPts(O,big).concat([{x:-big*0.15,y:0}]),w,h,30);
+    // closest fixed radius to highlight not needed; we highlight the slider radius arc itself
+    const list=RADII.slice();
+    for(const r of list){
+      const pts=uTurnPts(O,r);
+      ctx.beginPath();ctx.moveTo(T.x(pts[0].x),T.y(pts[0].y));
+      for(const p of pts)ctx.lineTo(T.x(p.x),T.y(p.y));
+      ctx.strokeStyle='rgba(148,163,189,.45)';ctx.lineWidth=2.5;ctx.stroke();
+      const ap=pts[35], v=Math.sqrt(GRIP*r);
+      ctx.font='600 14px Inter';
+      ctx.fillStyle=C.v;ctx.fillText(fmt(v*3.6,0)+' km/h',T.x(ap.x)+10,T.y(ap.y)-4);
+      ctx.fillStyle=C.t;ctx.fillText(fmt(tOf(r),1)+' s',T.x(ap.x)+10,T.y(ap.y)+14);
+    }
+    // the chosen radius (yellow)
+    const pts=uTurnPts(O,rSel);
+    ctx.beginPath();ctx.moveTo(T.x(pts[0].x),T.y(pts[0].y));
+    for(const p of pts)ctx.lineTo(T.x(p.x),T.y(p.y));
+    ctx.strokeStyle=C.turn;ctx.lineWidth=4;ctx.shadowColor=C.turn;ctx.shadowBlur=8;ctx.stroke();ctx.shadowBlur=0;
+    const ap=pts[35];
+    ctx.fillStyle=C.turn;ctx.beginPath();ctx.arc(T.x(ap.x),T.y(ap.y),6,0,7);ctx.fill();ctx.strokeStyle=C.ink;ctx.lineWidth=2;ctx.stroke();
+    drawGraph(gr,{xMin:+r3.min,xMax:+r3.max,xNow:rSel,fn:x=>tOf(x),curve:C.t,
+      xLabel:'radius r (m)',yLabel:'time t (s)',xCol:C.turn,yCol:C.t});
+  }
+  EX[2]={animated:false,draw};
+})();
+
+/* ---------- Exhibit 4 : racing line + gates ---------- */
+(function(){
+  const sc=document.getElementById('scene4'), gr=document.getElementById('graph4');
+  const W=document.getElementById('ex_w4'), TH=document.getElementById('ex_th4');
+  const r1=22, mu=1.0, WMIN=0, WMAX=+W.max;
+  let tau=0, last=null;
+  const racingR=(a,b,th)=>(b-a*Math.cos(th/2))/(1-Math.cos(th/2));
+  function times(w,th){const r2=r1+w,R=racingR(r1,r2,th),gap=(R-r1)*Math.sin(th/2);
+    return {R,r2,Inside:(r1*th+2*gap)/Math.sqrt(mu*G*r1),Outside:(r2*th+2*gap)/Math.sqrt(mu*G*r2),Racing:(R*th)/Math.sqrt(mu*G*R)};}
+  // quasi-static flat-out speed profile: fast on the straights, braking into and
+  // accelerating out of the arc, all bounded by one grip budget (friction circle).
+  function solveProfile(poly){
+    const n=poly.length, gg=mu*G, vTop=55;
+    const ds=[]; for(let i=1;i<n;i++)ds.push(Math.hypot(poly[i].x-poly[i-1].x,poly[i].y-poly[i-1].y));
+    const v=poly.map(p=>p.k>1e-6?Math.min(vTop,Math.sqrt(gg/p.k)):vTop);
+    for(let pass=0;pass<3;pass++){
+      // grip left for braking/accel uses the curvature where the long. force is applied (point i)
+      for(let i=n-2;i>=0;i--){const aLat=v[i+1]*v[i+1]*poly[i].k,aLo=Math.sqrt(Math.max(0,gg*gg-aLat*aLat));const vb=Math.sqrt(v[i+1]*v[i+1]+2*aLo*ds[i]);if(vb<v[i])v[i]=vb;}
+      for(let i=1;i<n;i++){const aLat=v[i-1]*v[i-1]*poly[i].k,aLo=Math.sqrt(Math.max(0,gg*gg-aLat*aLat));const va=Math.sqrt(v[i-1]*v[i-1]+2*aLo*ds[i-1]);if(va<v[i])v[i]=va;}
+    }
+    const tc=[0]; let tt=0, dist=0;
+    for(let i=1;i<n;i++){const vm=(v[i]+v[i-1])/2;tt+=ds[i-1]/Math.max(1,vm);tc.push(tt);dist+=ds[i-1];}
+    return {v,tc,total:tt,dist};
+  }
+  function atTime(poly,pro,tau){
+    const tc=pro.tc; tau=Math.min(tau,pro.total);
+    let i=1; while(i<tc.length-1&&tc[i]<tau)i++;
+    const f=(tc[i]-tc[i-1])>0?(tau-tc[i-1])/(tc[i]-tc[i-1]):0, a=poly[i-1], b=poly[i];
+    return {x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f,dx:b.x-a.x,dy:b.y-a.y,spd:pro.v[i-1]+(pro.v[i]-pro.v[i-1])*f};
+  }
+  function miniSpeedo(ctx,cx,cy,R,kmh,col,label){
+    const fr=Math.min(1,kmh/170),a0=Math.PI*0.75,a1=Math.PI*2.25;
+    ctx.lineCap='round';ctx.strokeStyle='rgba(148,163,189,.22)';ctx.lineWidth=5;ctx.beginPath();ctx.arc(cx,cy,R,a0,a1);ctx.stroke();
+    ctx.strokeStyle=col;ctx.lineWidth=5;ctx.beginPath();ctx.arc(cx,cy,R,a0,a0+(a1-a0)*fr);ctx.stroke();ctx.lineCap='butt';
+    ctx.textAlign='center';
+    ctx.fillStyle=C.text;ctx.font='700 15px Inter';ctx.fillText(Math.round(kmh),cx,cy+4);
+    ctx.fillStyle=col;ctx.font='600 11px Inter';ctx.fillText(label,cx,cy+R+12);ctx.textAlign='left';
+  }
+  function draw(t){
+    const w=+W.value, thDeg=+TH.value, th=thDeg*Math.PI/180, r2=r1+w;
+    document.getElementById('lab_w4').textContent=w+' m';
+    document.getElementById('lab_th4').textContent=thDeg+'°';
+    const a1=-Math.PI/2-th/2, a2=-Math.PI/2+th/2, R=racingR(r1,r2,th), Cc={x:0,y:R-r1};
+    const din={x:-Math.sin(a1),y:Math.cos(a1)}, dout={x:-Math.sin(a2),y:Math.cos(a2)}, gap=(R-r1)*Math.sin(th/2);
+    const arc=(rad,cx,cy,f,tt)=>{const o=[];for(let i=0;i<=60;i++){const a=f+(tt-f)*i/60;o.push({x:cx+rad*Math.cos(a),y:cy+rad*Math.sin(a)});}return o;};
+    const inE=arc(r1,0,0,a1,a2), outE=arc(r2,0,0,a1,a2), raceA=arc(R,Cc.x,Cc.y,a1,a2);
+    const T1={x:Cc.x+R*Math.cos(a1),y:Cc.y+R*Math.sin(a1)}, T2={x:Cc.x+R*Math.cos(a2),y:Cc.y+R*Math.sin(a2)};
+    const apex={x:0,y:-r1}, inL=inE[inE.length-1], outL=outE[outE.length-1];
+    const ext=(p,dr,l)=>({x:p.x+dr.x*l,y:p.y+dr.y*l}), stub=Math.max(7,0.22*r2);
+    const insideLine=[ext(inE[0],din,-(gap+stub)),...inE,ext(inL,dout,gap+stub)];
+    const outsideLine=[ext(outE[0],din,-(gap+stub)),...outE,ext(outL,dout,gap+stub)];
+    const raceLine=[ext(T1,din,-stub),...raceA,ext(T2,dout,stub)];
+    const inG1=ext(inE[0],din,-gap),outG1=ext(outE[0],din,-gap),inG2=ext(inL,dout,gap),outG2=ext(outL,dout,gap);
+    const road=[ext(outE[0],din,-(gap+stub)),...outE,ext(outL,dout,gap+stub),ext(inL,dout,gap+stub),...inE.slice().reverse(),ext(inE[0],din,-(gap+stub))];
+    const {ctx,w:cw,h:ch}=setup(sc); ctx.clearRect(0,0,cw,ch);
+    const T=fitter([...road,...raceLine,inG1,outG1,inG2,outG2],cw,ch,28);
+    ctx.beginPath();ctx.moveTo(T.x(road[0].x),T.y(road[0].y));
+    for(const p of road)ctx.lineTo(T.x(p.x),T.y(p.y));
+    ctx.closePath();ctx.fillStyle=C.road;ctx.fill();ctx.strokeStyle='#33405e';ctx.lineWidth=2;ctx.stroke();
+    const gate=(pa,pb,lab)=>{const dx=pb.x-pa.x,dy=pb.y-pa.y,A={x:pa.x-dx*.14,y:pa.y-dy*.14},B={x:pb.x+dx*.14,y:pb.y+dy*.14};
+      ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=2;ctx.setLineDash([6,5]);
+      ctx.beginPath();ctx.moveTo(T.x(A.x),T.y(A.y));ctx.lineTo(T.x(B.x),T.y(B.y));ctx.stroke();ctx.setLineDash([]);
+      ctx.fillStyle='rgba(255,255,255,.9)';ctx.font='600 13px Inter';ctx.fillText(lab,T.x(B.x)+6,T.y(B.y)+4);};
+    gate(inG1,outG1,'start');gate(inG2,outG2,'finish');
+    const poly=(L,col,wd,glow)=>{ctx.beginPath();ctx.moveTo(T.x(L[0].x),T.y(L[0].y));
+      for(const p of L)ctx.lineTo(T.x(p.x),T.y(p.y));
+      ctx.strokeStyle=col;ctx.lineWidth=wd;ctx.lineCap='round';ctx.lineJoin='round';
+      if(glow){ctx.shadowColor=col;ctx.shadowBlur=9;}ctx.stroke();ctx.shadowBlur=0;};
+    poly(insideLine,'#f87171',2.5);poly(outsideLine,'#60a5fa',2.5);poly(raceLine,'#facc15',3.5,true);
+    ctx.fillStyle='#facc15';ctx.beginPath();ctx.arc(T.x(apex.x),T.y(apex.y),5,0,7);ctx.fill();ctx.strokeStyle=C.ink;ctx.lineWidth=1.5;ctx.stroke();
+    ctx.fillStyle=C.muted;ctx.font='13px Inter';ctx.fillText('apex',T.x(apex.x)+9,T.y(apex.y)+5);
+    // ---- 3 cars racing gate-to-gate with realistic speed profiles ----
+    // inside/outside run fast on their straight "gaps" and only slow for the arc;
+    // the racing line is one big arc, limited to its (higher) corner speed throughout.
+    const seg=(a,b,n,k)=>{const o=[];for(let i=0;i<=n;i++)o.push({x:a.x+(b.x-a.x)*i/n,y:a.y+(b.y-a.y)*i/n,k});return o;};
+    const arcPts=(E,k)=>E.map(p=>({x:p.x,y:p.y,k}));
+    const inPoly=[...seg(inG1,inE[0],8,0),...arcPts(inE,1/r1).slice(1),...seg(inL,inG2,8,0).slice(1)];
+    const outPoly=[...seg(outG1,outE[0],8,0),...arcPts(outE,1/r2).slice(1),...seg(outL,outG2,8,0).slice(1)];
+    const racePoly=arcPts(raceA,1/R);
+    const proIn=solveProfile(inPoly), proOut=solveProfile(outPoly), proRace=solveProfile(racePoly);
+    const cars=[{p:inPoly,pro:proIn,c:'#f87171',lab:'inside'},
+                {p:outPoly,pro:proOut,c:'#60a5fa',lab:'outside'},
+                {p:racePoly,pro:proRace,c:'#facc15',lab:'racing'}];
+    const maxT=Math.max(proIn.total,proOut.total,proRace.total);
+    if(t!=null){if(last==null||t<last)last=t;tau+=t-last;last=t;}
+    if(tau>maxT+1.3)tau=0;                                   // reset after the slowest finishes
+    const csz=Math.min(cw,ch)*0.072;
+    const sx0=cw/2, sy0=ch*0.16;                              // speedometers stacked, centred
+    cars.forEach((k,gi)=>{
+      const c=atTime(k.p,k.pro,tau);
+      drawCarTop(ctx,T.x(c.x),T.y(c.y),Math.atan2(T.y(c.y+c.dy)-T.y(c.y),T.x(c.x+c.dx)-T.x(c.x)),csz,k.c);
+      miniSpeedo(ctx,sx0,sy0+gi*56,21,(tau<k.pro.total?c.spd:0)*3.6,k.c,k.lab);
+    });
+    // three live bar charts: path length, average speed, time gate-to-gate
+    const dist={Inside:proIn.dist,Outside:proOut.dist,Racing:proRace.dist};
+    const spd ={Inside:proIn.dist/proIn.total*3.6,Outside:proOut.dist/proOut.total*3.6,Racing:proRace.dist/proRace.total*3.6};
+    const time={Inside:proIn.total,Outside:proOut.total,Racing:proRace.total};
+    const charts=[{t:'Path length',u:'m',v:dist,d:0,best:null},
+                  {t:'Average speed',u:'km/h',v:spd,d:0,best:'max'},
+                  {t:'Time gate-to-gate',u:'s',v:time,d:2,best:'min'}];
+    const names=['Inside','Outside','Racing'], LC={Inside:'#f87171',Outside:'#60a5fa',Racing:'#facc15'};
+    const {ctx:g,w:gw,h:gh}=setup(gr); g.clearRect(0,0,gw,gh);
+    const secH=gh/3, bx0=18, bxEnd=gw-72;
+    charts.forEach((c,ci)=>{
+      const y0=ci*secH, max=Math.max(...names.map(n=>c.v[n]))||1;
+      const win=c.best?names.reduce((a,b)=>(c.best==='min'?c.v[b]<c.v[a]:c.v[b]>c.v[a])?b:a):null;
+      rr(g,5,y0+3,gw-10,secH-8,9);g.strokeStyle=C.edge;g.lineWidth=1;g.stroke();   // box per group
+      g.fillStyle=C.text;g.font='700 14px Inter';g.textAlign='left';
+      g.fillText(c.t+'  ('+c.u+')',bx0-4,y0+18);
+      if(ci===2){g.fillStyle=C.muted;g.font='12px Inter';g.textAlign='right';g.fillText('path ÷ avg speed = time',gw-12,y0+18);g.textAlign='left';}
+      const slotH=(secH-32)/3;
+      names.forEach((n,i)=>{
+        const by=y0+28+i*slotH, bh=Math.min(13,slotH-4), len=Math.max(2,(bxEnd-bx0)*c.v[n]/(max*1.04));
+        g.fillStyle=LC[n];g.fillRect(bx0,by,len,bh);
+        g.fillStyle=n===win?C.text:C.muted;g.font=(n===win?'700 ':'600 ')+'12px Inter';g.textAlign='left';
+        g.fillText(fmt(c.v[n],c.d)+(n===win?' ◀':''),bx0+len+6,by+bh-1);
+      });
+    });
+  }
+  EX[3]={animated:true,draw};
+})();
+
+/* ---------- Exhibit 5 : braking d = v^2/(2 mu g) ---------- */
+(function(){
+  const sc=document.getElementById('scene5'), gr=document.getElementById('graph5');
+  const v5=document.getElementById('ex_v5');
+  let last=null, tau=0;
+  function draw(t){
+    const v=+v5.value, mu=1.0, a=mu*G, d=v*v/(2*a), stopT=v/a;
+    document.getElementById('lab_v5').textContent=v+' m/s';
+    // advance braking clock (loop with a short pause at the stop)
+    if(t!=null){if(last==null||t<last)last=t;tau+=t-last;last=t;}
+    const cycle=stopT+1.4; const ct=(tau%cycle);
+    const phase=Math.min(ct,stopT);
+    const pos=v*phase-0.5*a*phase*phase;     // current distance travelled
+    const curV=Math.max(0,v-a*phase);
+    const {ctx,w,h}=setup(sc); ctx.clearRect(0,0,w,h);
+    const vmax=+v5.max, dmax=vmax*vmax/(2*mu*G), x0=80, L=w-110, y=h*0.58;  // fixed scale: full track = stop from top speed
+    const X=m=>x0+L*m/dmax;
+    // road
+    ctx.strokeStyle=C.road;ctx.lineWidth=30;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x0-6,y);ctx.lineTo(x0+L+6,y);ctx.stroke();
+    // braking zone shade
+    ctx.fillStyle='rgba(96,165,250,.16)';ctx.fillRect(X(0),y-16,X(d)-X(0),32);
+    // brake point + stop line
+    ctx.strokeStyle=C.v;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(X(0),y-26);ctx.lineTo(X(0),y+26);ctx.stroke();
+    ctx.strokeStyle=C.d;ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(X(d),y-26);ctx.lineTo(X(d),y+26);ctx.stroke();ctx.setLineDash([]);
+    ctx.font='600 14px Inter';ctx.fillStyle=C.v;ctx.fillText('brake!',X(0)-10,y-34);
+    ctx.fillStyle=C.d;ctx.fillText('stop',X(d)-10,y-34);
+    // dimension line labelling the stopping distance D
+    const dyl=y+44;ctx.strokeStyle=C.d;ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(X(0),dyl);ctx.lineTo(X(d),dyl);ctx.moveTo(X(0),dyl-5);ctx.lineTo(X(0),dyl+5);ctx.moveTo(X(d),dyl-5);ctx.lineTo(X(d),dyl+5);ctx.stroke();
+    ctx.fillStyle=C.d;ctx.font='700 18px Inter';ctx.textAlign='center';ctx.fillText('d = '+fmt(d,1)+' m',X(d/2),dyl+20);ctx.textAlign='left';
+    // skater + two arrows above: speed (decays) and brake force (grows with grip)
+    const px=X(pos), ay1=y-42, ay2=y-68;
+    const spLen=90*curV/(+v5.max); if(spLen>2)arrow(ctx,px,ay1,px+spLen,ay1,C.v,4.5);     // speed → (forward)
+    const brLen=54; arrow(ctx,px,ay2,px-brLen,ay2,C.brake,4.5);                            // brake ← (constant grip)
+    ctx.font='26px serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('⛸️',px,y);ctx.textBaseline='alphabetic';
+    ctx.fillStyle=C.muted;ctx.font='13px Inter';ctx.fillText(fmt(curV*3.6,0)+' km/h',px,y+32);ctx.textAlign='left';
+    ctx.font='600 13px Inter';ctx.fillStyle=C.v;ctx.fillText('→ speed (decays)',x0,24);
+    ctx.fillStyle=C.brake;ctx.fillText('← brake force (∝ grip)',x0,44);
+    drawGraph(gr,{xMin:+v5.min,xMax:+v5.max,xNow:v,fn:x=>x*x/(2*mu*G),curve:C.d,
+      xLabel:'speed v (m/s)',yLabel:'distance d (m)',xCol:C.v,yCol:C.d});
+  }
+  EX[4]={animated:true,draw};
+})();
+
+/* ---------- Exhibit 6 : oval lap — real pace, speedometer, traction circle ---------- */
+(function(){
+  const oval=document.getElementById('scene6'), fc=document.getElementById('graph6');
+  const playBtn=document.getElementById('ex6play');
+  const MU=1.1, SCALE=30, WALL_LAP=16;        // 16 s of wall-clock per simulated lap
+  let lap=null, Ttot=1, e6=0, last=null, paused=false;
+  const domCol=m=>m==='brake'?C.brake:m==='accel'?C.accel:C.turn;
+
+  function build(){
+    const Rc=1,Ls=2.6,nS=90,nC=120, pts=[];
+    const push=(x,y,k)=>pts.push({x:x*SCALE,y:y*SCALE,kappa:k/SCALE});
+    for(let i=0;i<nS;i++){const t=i/nS;push(-Ls/2+Ls*t,-Rc,0);}
+    for(let i=0;i<nC;i++){const t=i/nC,a=-Math.PI/2+t*Math.PI;push(Ls/2+Rc*Math.cos(a),Rc*Math.sin(a),1/Rc);}
+    for(let i=0;i<nS;i++){const t=i/nS;push(Ls/2-Ls*t,Rc,0);}
+    for(let i=0;i<nC;i++){const t=i/nC,a=Math.PI/2+t*Math.PI;push(-Ls/2+Rc*Math.cos(a),Rc*Math.sin(a),1/Rc);}
+    const n=pts.length, gg=MU*G, vtop=140;
+    const ds=pts.map((p,i)=>{const q=pts[(i+1)%n];return Math.hypot(q.x-p.x,q.y-p.y);});
+    let v=pts.map(p=>p.kappa>1e-9?Math.sqrt(gg/p.kappa):vtop);
+    for(let pass=0;pass<10;pass++){
+      for(let i=0;i<n;i++){const j=(i+1)%n;const aL=v[i]*v[i]*pts[i].kappa,aLo=Math.sqrt(Math.max(0,gg*gg-aL*aL));const vn=Math.sqrt(v[i]*v[i]+2*aLo*ds[i]);if(vn<v[j])v[j]=vn;}
+      for(let i=n-1;i>=0;i--){const j=(i+1)%n;const aL=v[j]*v[j]*pts[j].kappa,aLo=Math.sqrt(Math.max(0,gg*gg-aL*aL));const vp=Math.sqrt(v[j]*v[j]+2*aLo*ds[i]);if(vp<v[i])v[i]=vp;}
+    }
+    let T=0;
+    for(let i=0;i<n;i++){const j=(i+1)%n;
+      const tan={x:pts[j].x-pts[i].x,y:pts[j].y-pts[i].y};const tl=Math.hypot(tan.x,tan.y)||1;tan.x/=tl;tan.y/=tl;
+      const aLat=v[i]*v[i]*pts[i].kappa, aLong=(v[j]*v[j]-v[i]*v[i])/(2*ds[i]);
+      const tP=(aLat/gg)**2, bP=aLong<0?(aLong/gg)**2:0, aP=aLong>0?(aLong/gg)**2:0, mx=Math.max(tP,bP,aP,1e-9);
+      Object.assign(pts[i],{v:v[i],tan,nrm:{x:-tan.y,y:tan.x},aLat,aLong,net:Math.hypot(aLat,aLong),cum:T,
+        turnP:tP,brakeP:bP,accelP:aP, dom:mx===tP?'turn':mx===bP?'brake':'accel'});
+      T+=ds[i]/Math.max(1,(v[i]+v[j])/2);
+    }
+    // --- drawing only: per-point outward normal + a 0..1 "apex factor" so the
+    //     grey track can be drawn around the (unchanged) driven oval to make it
+    //     read as a racing line (p≈1 on straights → line at outer wall; p≈0 at apex → line at inner edge)
+    const cumA=[0];for(let i=0;i<n-1;i++)cumA.push(cumA[i]+ds[i]); const totA=cumA[n-1]+ds[n-1];
+    let iR=0,iL=0;for(let i=1;i<n;i++){if(pts[i].x>pts[iR].x)iR=i;if(pts[i].x<pts[iL].x)iL=i;}
+    const apexS=[cumA[iR],cumA[iL]], sigma=Rc*SCALE*1.3;
+    for(let i=0;i<n;i++){
+      let ox=-pts[i].tan.y, oy=pts[i].tan.x; if(ox*pts[i].x+oy*pts[i].y<0){ox=-ox;oy=-oy;}  // outward (away from infield)
+      let d=1e9;for(const ap of apexS){let dd=Math.abs(cumA[i]-ap);dd=Math.min(dd,totA-dd);d=Math.min(d,dd);}
+      pts[i].outN={x:ox,y:oy}; pts[i].p=1-Math.exp(-(d/sigma)*(d/sigma));
+    }
+    Ttot=T; lap=pts;
+  }
+  function at(simT){
+    const n=lap.length; simT=((simT%Ttot)+Ttot)%Ttot;
+    let i=0; while(i<n-1 && lap[i+1].cum<=simT)i++;
+    const j=(i+1)%n, segEnd=j===0?Ttot:lap[j].cum, f=(segEnd-lap[i].cum)>0?(simT-lap[i].cum)/(segEnd-lap[i].cum):0;
+    const L=(a,b)=>a+(b-a)*f, p=lap[i];
+    return {i,x:L(p.x,lap[j].x),y:L(p.y,lap[j].y),v:L(p.v,lap[j].v),
+      aLat:p.aLat,aLong:p.aLong,net:p.net,tan:p.tan,nrm:p.nrm,dom:p.dom};
+  }
+  // speedometer (drawn in the empty infield)
+  function speedo(ctx,cx,cy,R,kmh){
+    const vmax=170, fr=Math.min(1,kmh/vmax), a0=Math.PI*0.75, a1=Math.PI*2.25;
+    ctx.lineCap='round';
+    ctx.strokeStyle='rgba(148,163,189,.25)';ctx.lineWidth=7;ctx.beginPath();ctx.arc(cx,cy,R,a0,a1);ctx.stroke();
+    ctx.strokeStyle=C.v;ctx.lineWidth=7;ctx.beginPath();ctx.arc(cx,cy,R,a0,a0+(a1-a0)*fr);ctx.stroke();
+    ctx.lineCap='butt';
+    ctx.fillStyle=C.text;ctx.textAlign='center';ctx.font='700 26px Inter';ctx.fillText(Math.round(kmh),cx,cy+4);
+    ctx.fillStyle=C.muted;ctx.font='12px Inter';ctx.fillText('km/h',cx,cy+22);ctx.textAlign='left';
+  }
+  function drawOval(s){
+    const {ctx,w,h}=setup(oval);ctx.clearRect(0,0,w,h);
+    const carW=Math.min(w,h)*0.11, TW=carW*1.9;          // track width (px), ~3x the car
+    const T=fitter(lap,w,h,TW+16);
+    // grey track drawn AROUND the (unchanged) driven oval so the driven line reads
+    // as a racing line: on the straights the band sits inside it (line at the outer wall),
+    // through the corners the band sits outside it (line at the inner edge = apex).
+    const eOut=[],eIn=[];
+    for(const q of lap){const sx=T.x(q.x),sy=T.y(q.y);
+      let onx=T.x(q.x+q.outN.x)-sx, ony=T.y(q.y+q.outN.y)-sy;const ol=Math.hypot(onx,ony)||1;onx/=ol;ony/=ol;
+      const shift=(0.5-q.p)*0.7*TW;                       // band slides ±0.35·TW; line stays ~0.15·TW off the wall
+      eOut.push({x:sx+onx*(shift+0.5*TW), y:sy+ony*(shift+0.5*TW)});
+      eIn.push({x:sx+onx*(shift-0.5*TW), y:sy+ony*(shift-0.5*TW)});}
+    const ring=arr=>{ctx.moveTo(arr[0].x,arr[0].y);for(const p of arr)ctx.lineTo(p.x,p.y);ctx.closePath();};
+    ctx.beginPath();ring(eOut);ring(eIn);ctx.fillStyle='#737e95';ctx.fill('evenodd');
+    ctx.lineWidth=2.5;ctx.strokeStyle='#aeb6c9';ctx.beginPath();ring(eOut);ctx.stroke();ctx.beginPath();ring(eIn);ctx.stroke();
+    // the driven line (the racing line), coloured by phase
+    for(let i=0;i<lap.length;i++){const a=lap[i],b=lap[(i+1)%lap.length];
+      ctx.beginPath();ctx.moveTo(T.x(a.x),T.y(a.y));ctx.lineTo(T.x(b.x),T.y(b.y));
+      ctx.strokeStyle=domCol(a.dom);ctx.lineWidth=Math.max(5,carW*0.12);ctx.lineCap='butt';ctx.stroke();}
+    const cymid=(T.y(SCALE)+T.y(-SCALE))/2;
+    speedo(ctx,T.x(0),cymid,Math.min(w,h)*0.15,s.v*3.6);
+    // force arrows + car (unchanged from the old page)
+    const dx=T.x(s.x),dy=T.y(s.y);
+    const stan={x:T.x(s.x+s.tan.x)-dx,y:T.y(s.y+s.tan.y)-dy}, tl=Math.hypot(stan.x,stan.y)||1;
+    const snrm={x:T.x(s.x+s.nrm.x)-dx,y:T.y(s.y+s.nrm.y)-dy}, sl=Math.hypot(snrm.x,snrm.y)||1;
+    const tU={x:stan.x/tl,y:stan.y/tl}, outU={x:-snrm.x/sl,y:-snrm.y/sl};
+    const ax=dx+outU.x*(carW*0.85), ay=dy+outU.y*(carW*0.85);
+    const accel=s.aLong>=0, lcol=accel?C.accel:C.brake, sgn=accel?1:-1;
+    const Llong=Math.min(w,h)*0.16*Math.abs(s.aLong)/(MU*G);
+    if(Llong>3) arrow(ctx,ax,ay,ax+tU.x*sgn*Llong,ay+tU.y*sgn*Llong,lcol,5);
+    const inU={x:snrm.x/sl,y:snrm.y/sl};
+    const Llat=Math.min(w,h)*0.17*s.aLat/(MU*G);
+    if(Llat>3) arrow(ctx,dx,dy,dx+inU.x*Llat,dy+inU.y*Llat,C.turn,5);
+    drawCarTop(ctx,dx,dy,Math.atan2(stan.y,stan.x),Math.min(w,h)*0.11);
+  }
+  function drawGrip(idx){
+    const {ctx,w,h}=setup(fc);ctx.clearRect(0,0,w,h);
+    const p=lap[idx],padT=18,padB=28,H=h-padT-padB,colX=24,colW=50;
+    // grip budget column — always brim-full, the colours just trade places
+    let yb=padT+H;const seg=(f,col)=>{const hh=H*Math.min(1,f);if(hh>0.5){ctx.fillStyle=col;ctx.fillRect(colX,yb-hh,colW,hh);}yb-=hh;};
+    seg(p.turnP,C.turn);seg(p.brakeP,C.brake);seg(p.accelP,C.accel);
+    ctx.strokeStyle=C.grid;ctx.lineWidth=1;ctx.strokeRect(colX,padT,colW,H);
+    ctx.strokeStyle='rgba(255,255,255,.45)';ctx.setLineDash([4,3]);ctx.beginPath();ctx.moveTo(colX-3,padT);ctx.lineTo(colX+colW+3,padT);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle=C.muted;ctx.font='12px Inter';ctx.textAlign='center';
+    ctx.fillText('100%',colX+colW/2,padT-7);ctx.fillText('grip used',colX+colW/2,h-9);ctx.textAlign='left';
+    // speed trace around the lap (telemetry) — slow in the corners, fast on the straights
+    const lcL=colX+colW+58,lcR=w-16,N=lap.length,X=z=>lcL+(lcR-lcL)*z;
+    let vmn=1e9,vmx=-1e9;for(const q of lap){vmn=Math.min(vmn,q.v);vmx=Math.max(vmx,q.v);}
+    const Yv=v=>padT+H*(1-(v-vmn)/((vmx-vmn)||1));
+    ctx.strokeStyle=C.grid;ctx.lineWidth=1;for(const z of[0,0.5,1]){ctx.beginPath();ctx.moveTo(lcL,padT+H*z);ctx.lineTo(lcR,padT+H*z);ctx.stroke();}
+    ctx.beginPath();for(let i=0;i<=N;i++){const q=lap[i%N];const xx=X(i/N),yy=Yv(q.v);i===0?ctx.moveTo(xx,yy):ctx.lineTo(xx,yy);}
+    ctx.strokeStyle=C.v;ctx.lineWidth=2.5;ctx.stroke();
+    ctx.strokeStyle='rgba(255,255,255,.6)';ctx.setLineDash([4,3]);ctx.beginPath();ctx.moveTo(X(idx/N),padT);ctx.lineTo(X(idx/N),padT+H);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle=C.v;ctx.beginPath();ctx.arc(X(idx/N),Yv(p.v),4,0,7);ctx.fill();
+    ctx.fillStyle=C.muted;ctx.font='12px Inter';ctx.fillText('speed around the lap →',lcL,h-9);
+    ctx.fillStyle=C.v;ctx.font='600 12px Inter';ctx.textAlign='right';ctx.fillText(fmt(vmx*3.6,0)+' km/h',lcR,padT+10);ctx.fillText(fmt(vmn*3.6,0),lcR,padT+H-2);ctx.textAlign='left';
+  }
+  function draw(t){
+    if(!lap)build();
+    if(t!=null){if(last==null||t<last)last=t;if(!paused)e6+=t-last;last=t;}
+    const s=at(e6/WALL_LAP*Ttot);
+    drawOval(s);drawGrip(s.i);
+    const lab=s.dom==='brake'?'BRAKING':s.dom==='accel'?'ACCELERATING':'CORNERING';
+    document.getElementById('read6').innerHTML=
+      `<span style="color:${domCol(s.dom)};font-weight:700">${lab}</span> at <b>${fmt(s.v*3.6,0)} km/h</b>
+       &nbsp;·&nbsp; turning, braking &amp; accelerating trade off — the budget stays full all lap.`;
+  }
+  playBtn.addEventListener('click',()=>{paused=!paused;playBtn.textContent=paused?'▶ Play':'⏸ Pause';});
+  EX[5]={animated:true,draw};
+})();
+
+/* ---------- Exhibit 7 : over the limit — the crash ---------- */
+(function(){
+  const sc=document.getElementById('scene7');
+  const vIn=document.getElementById('ex_v7');
+  const R=40, La=55, Lb=20, Wl=10, mu=1.0, cc={x:0,y:R};   // corner radius, approach, brake-zone, half-width
+  let run=null, e7=0, last=null, playing=true;
+
+  function build(){
+    const v=+vIn.value, gg=mu*G, dt=0.03;
+    document.getElementById('lab_v7').textContent=v+' m/s ('+fmt(v*3.6,0)+' km/h)';
+    let x=-La,y=0,head=0,spd=v,crash=null,made=false,madeAt=-1; const path=[{x,y,spd}];
+    for(let s=0;s<6000;s++){
+      let aLong=0,kappa=0;
+      if(madeAt<0){
+        if(x<0){ if(x>=-Lb) aLong=-gg; }                                 // brake on approach
+        else { kappa=Math.min(1/R, gg/Math.max(spd*spd,1e-3));           // can't turn tighter than grip allows
+               if(spd>Math.sqrt(gg*R)){ const aLat=spd*spd*kappa; aLong=-Math.sqrt(Math.max(0,gg*gg-aLat*aLat)); } } // over the limit → trail-brake; otherwise hold
+      } else { aLong=gg*0.5; }                                            // cleared it — power out of the corner
+      spd=Math.max(0,spd+aLong*dt); const ds=spd*dt; head+=kappa*ds;
+      x+=Math.cos(head)*ds; y+=Math.sin(head)*ds; path.push({x,y,spd});
+      if(madeAt<0 && x>=-0.5 && Math.hypot(x-cc.x,y-cc.y)>R+Wl){ crash={x,y}; break; } // hit the outer wall
+      if(madeAt<0 && head>=Math.PI/2-0.01){ made=true; madeAt=s; }       // cleared the corner → drive out
+      if(madeAt<0 && spd<0.3 && x<0){ made=true; break; }                // stopped safely first
+      if(madeAt>=0 && y>R+34) break;                                     // driven well clear of the corner
+    }
+    const vc=Math.sqrt(Math.max(0,v*v-2*gg*Lb)), vlim=Math.sqrt(gg*R), ra=vc*vc/gg;
+    run={path,crash,made,vc,vlim,ra,dt};
+  }
+  function scene(idx){
+    const {ctx,w,h}=setup(sc); ctx.clearRect(0,0,w,h);
+    const T=fitter([{x:-La,y:-Wl},{x:0,y:-Wl},{x:R+Wl,y:R},{x:R,y:R+44},{x:-La,y:Wl}],w,h,36);
+    const arcPts=(rad,sweepEnd)=>{const o=[];for(let a=-Math.PI/2;a<=sweepEnd+1e-4;a+=Math.PI/80)o.push({x:cc.x+rad*Math.cos(a),y:cc.y+rad*Math.sin(a)});return o;};
+    const wall=[{x:-La,y:-Wl},{x:0,y:-Wl},...arcPts(R+Wl,0.35)];
+    const inner=[{x:-La,y:Wl},{x:0,y:Wl},...arcPts(R-Wl,0.35)];
+    const center=[{x:-La,y:0},{x:0,y:0},...arcPts(R,0.35)];
+    const P=(arr)=>{arr.forEach((p,k)=>{const X=T.x(p.x),Y=T.y(p.y);k===0?ctx.moveTo(X,Y):ctx.lineTo(X,Y);});};
+    // road surface
+    ctx.beginPath();P(inner);for(let k=wall.length-1;k>=0;k--)ctx.lineTo(T.x(wall[k].x),T.y(wall[k].y));ctx.closePath();
+    ctx.fillStyle=C.road;ctx.fill();
+    // the line you should take
+    ctx.setLineDash([9,9]);ctx.strokeStyle='rgba(233,185,73,.5)';ctx.lineWidth=2;ctx.beginPath();P(center);ctx.stroke();ctx.setLineDash([]);
+    // outer wall barrier
+    ctx.beginPath();P(wall);ctx.strokeStyle='#cfd6e4';ctx.lineWidth=7;ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke();
+    ctx.beginPath();P(wall);ctx.strokeStyle='rgba(248,113,133,.5)';ctx.lineWidth=2;ctx.stroke();
+    // brake marker
+    ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=2;ctx.setLineDash([3,4]);
+    ctx.beginPath();ctx.moveTo(T.x(-Lb),T.y(-Wl));ctx.lineTo(T.x(-Lb),T.y(Wl));ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle=C.muted;ctx.font='11px Inter';ctx.fillText('brake zone',T.x(-Lb)+4,T.y(Wl)-6);
+    // travelled path
+    const col=run.crash?C.brake:C.accel, end=Math.min(idx,run.path.length-1);
+    ctx.beginPath();for(let k=0;k<=end;k++){const p=run.path[k],X=T.x(p.x),Y=T.y(p.y);k===0?ctx.moveTo(X,Y):ctx.lineTo(X,Y);}
+    ctx.strokeStyle=col;ctx.lineWidth=3.5;ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke();
+    // car — F1 top view, oriented along its heading
+    const p=run.path[end], q=run.path[Math.max(0,end-1)];
+    drawCarTop(ctx,T.x(p.x),T.y(p.y),Math.atan2(T.y(p.y)-T.y(q.y),T.x(p.x)-T.x(q.x)),Math.min(w,h)*0.10);
+    const done=end>=run.path.length-1;
+    if(done&&run.crash){const bx=T.x(run.crash.x),by=T.y(run.crash.y);
+      ctx.fillStyle='rgba(248,113,113,.12)';ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle=C.brake;ctx.lineWidth=3;for(let i=0;i<11;i++){const a=i/11*7,r2=20+(i%2?12:0);ctx.beginPath();ctx.moveTo(bx+Math.cos(a)*9,by+Math.sin(a)*9);ctx.lineTo(bx+Math.cos(a)*r2,by+Math.sin(a)*r2);ctx.stroke();}
+      ctx.fillStyle=C.brake;ctx.textAlign='center';ctx.font='800 34px Inter';ctx.fillText('CRASH!',w/2,h*0.26);ctx.textAlign='left';}
+    if(done&&run.made){ctx.fillStyle=C.accel;ctx.textAlign='center';ctx.font='800 28px Inter';ctx.fillText('MADE IT ✓',w/2,h*0.16);ctx.textAlign='left';}
+    // speedometer (upper-left, above the approach)
+    const sx=64,sy=58,sr=40,kmh=p.spd*3.6,fr=Math.min(1,kmh/220),a0=Math.PI*0.75,a1=Math.PI*2.25;
+    ctx.lineCap='round';ctx.strokeStyle='rgba(148,163,189,.25)';ctx.lineWidth=7;ctx.beginPath();ctx.arc(sx,sy,sr,a0,a1);ctx.stroke();
+    ctx.strokeStyle=col;ctx.lineWidth=7;ctx.beginPath();ctx.arc(sx,sy,sr,a0,a0+(a1-a0)*fr);ctx.stroke();ctx.lineCap='butt';
+    ctx.fillStyle=C.text;ctx.textAlign='center';ctx.font='700 24px Inter';ctx.fillText(Math.round(kmh),sx,sy+4);
+    ctx.fillStyle=C.muted;ctx.font='11px Inter';ctx.fillText('km/h',sx,sy+20);ctx.textAlign='left';
+  }
+  function verdict(){
+    const vd=document.getElementById('verd7');
+    if(run.crash) vd.innerHTML=`<span class="pill" style="background:${C.brake};color:#1a1300">CRASH</span>
+      Arrived at the corner doing <b>${fmt(run.vc*3.6,0)} km/h</b>, but it tops out at <b>${fmt(run.vlim*3.6,0)} km/h</b>.
+      The tightest arc the tyres could hold was <b>${fmt(run.ra,0)} m</b> — wider than the ${R} m corner, so you ran out of road.`;
+    else vd.innerHTML=`<span class="pill" style="background:${C.accel};color:#1a1300">MADE IT</span>
+      Slowed to <b>${fmt(run.vc*3.6,0)} km/h</b> by turn-in — under the <b>${fmt(run.vlim*3.6,0)} km/h</b> ceiling, grip to spare. Now nudge the entry speed up…`;
+  }
+  function gauge(){
+    const {ctx,w,h}=setup(document.getElementById('graph7')); ctx.clearRect(0,0,w,h);
+    const demandG=run.vc*run.vc/(R*G), ceilG=mu, YMAX=5, over=demandG>ceilG;
+    const padT=14,padB=20,padL=46,padR=14, H=h-padT-padB, Y=val=>padT+H*(1-Math.min(val,YMAX)/YMAX);
+    ctx.font='12px Inter';
+    for(let k=0;k<=5;k++){const yy=Y(k);ctx.strokeStyle=C.grid;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(padL,yy);ctx.lineTo(w-padR,yy);ctx.stroke();ctx.fillStyle=C.muted;ctx.fillText(k+'g',8,yy+4);}
+    const bx=padL+(w-padL-padR)/2-46, bw=92, base=Y(0);
+    ctx.fillStyle=over?C.brake:C.accel;ctx.fillRect(bx,Y(demandG),bw,base-Y(demandG));
+    ctx.fillStyle=C.muted;ctx.font='12px Inter';ctx.textAlign='center';
+    ctx.fillText('turn demand v²/r',bx+bw/2,base+15);ctx.fillText(demandG.toFixed(2)+' g',bx+bw/2,Y(Math.min(demandG,YMAX))-6);ctx.textAlign='left';
+    const cy=Y(ceilG);ctx.strokeStyle=C.mu;ctx.lineWidth=2.5;ctx.setLineDash([8,5]);ctx.beginPath();ctx.moveTo(padL,cy);ctx.lineTo(w-padR,cy);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle=C.mu;ctx.font='700 13px Inter';ctx.fillText('grip ceiling = '+ceilG.toFixed(1)+' g',padL+4,cy-6);
+  }
+  function draw(t){
+    if(!run)build();
+    if(t!=null){if(last==null||t<last)last=t;if(playing)e7+=t-last;last=t;}
+    const total=(run.path.length-1)*run.dt;
+    if(e7>total+1.8)e7=0;                       // hold the result, then replay
+    scene(Math.floor(e7/run.dt)); verdict(); gauge();
+  }
+  document.getElementById('ex7go').addEventListener('click',()=>{e7=0;last=null;playing=true;});
+  document.getElementById('ex7reset').addEventListener('click',()=>{e7=0;last=null;});
+  vIn.addEventListener('input',()=>{build();e7=0;});
+  EX[6]={animated:true,draw};
+})();
+
+/* ---------- Exhibit : Go — traction-limited launch ---------- */
+(function(){
+  const sc=document.getElementById('goScene'), gr=document.getElementById('goGraph');
+  const dIn=document.getElementById('go_d');
+  const mu=1.0; let last=null, tau=0;
+  function draw(t){
+    const d=+dIn.value, a=mu*G, vEnd=Math.sqrt(2*a*d), launchT=Math.sqrt(2*d/a);
+    document.getElementById('go_dlab').textContent=d+' m';
+    if(t!=null){if(last==null||t<last)last=t;tau+=t-last;last=t;}
+    const cycle=launchT+1.5, ct=tau%cycle, ph=Math.min(ct,launchT);
+    const pos=0.5*a*ph*ph, curV=a*ph;
+    const {ctx,w,h}=setup(sc); ctx.clearRect(0,0,w,h);
+    const dmax=+dIn.max, x0=80, L=w-110, y=h*0.58, X=m=>x0+L*m/dmax;
+    ctx.strokeStyle=C.road;ctx.lineWidth=34;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x0-6,y);ctx.lineTo(x0+L+6,y);ctx.stroke();
+    ctx.fillStyle='rgba(74,222,128,.14)';ctx.fillRect(X(0),y-18,X(d)-X(0),36);
+    ctx.strokeStyle=C.accel;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(X(0),y-28);ctx.lineTo(X(0),y+28);ctx.stroke();
+    ctx.strokeStyle=C.v;ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(X(d),y-28);ctx.lineTo(X(d),y+28);ctx.stroke();ctx.setLineDash([]);
+    ctx.font='600 14px Inter';ctx.fillStyle=C.accel;ctx.fillText('GO!',X(0)-8,y-36);
+    ctx.fillStyle=C.v;ctx.fillText('top speed',X(d)-22,y-36);
+    // dimension line for d
+    const dyl=y+46;ctx.strokeStyle=C.d;ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(X(0),dyl);ctx.lineTo(X(d),dyl);ctx.moveTo(X(0),dyl-5);ctx.lineTo(X(0),dyl+5);ctx.moveTo(X(d),dyl-5);ctx.lineTo(X(d),dyl+5);ctx.stroke();
+    ctx.fillStyle=C.d;ctx.font='700 18px Inter';ctx.textAlign='center';ctx.fillText('d = '+fmt(d,0)+' m',X(d/2),dyl+20);ctx.textAlign='left';
+    // car + two forward arrows: drive force (constant grip) and speed (builds)
+    const px=X(pos), ay1=y-44, ay2=y-70;
+    const spLen=92*curV/vEnd; if(spLen>2)arrow(ctx,px,ay1,px+spLen,ay1,C.v,4.5);
+    arrow(ctx,px,ay2,px+54,ay2,C.accel,4.5);
+    drawCarTop(ctx,px,y,0,Math.min(w,h)*0.10);
+    ctx.fillStyle=C.muted;ctx.font='13px Inter';ctx.textAlign='center';ctx.fillText(fmt(curV*3.6,0)+' km/h',px,y+34);ctx.textAlign='left';
+    ctx.font='600 13px Inter';ctx.fillStyle=C.v;ctx.fillText('→ speed (builds)',x0,24);
+    ctx.fillStyle=C.accel;ctx.fillText('→ drive force (grip)',x0,44);
+    drawGraph(gr,{xMin:+dIn.min,xMax:+dIn.max,xNow:d,fn:x=>Math.sqrt(2*mu*G*x),curve:C.v,
+      xLabel:'launch distance d (m)',yLabel:'speed v (m/s)',xCol:C.d,yCol:C.v});
+  }
+  EX[7]={animated:true,draw};
+})();
+
+/* ====================================================================
+   tab framework + single animation loop
+   ==================================================================== */
+const tabBtns=[...document.querySelectorAll('.tabs .tab')];
+const panels=[...document.querySelectorAll('.panel')];
+let CUR=0, clock=0, raf=null, t0=null;
+function loop(ts){if(t0==null)t0=ts;clock=(ts-t0)/1000;const m=EX[CUR];if(m&&m.animated)m.draw(clock);raf=requestAnimationFrame(loop);}
+function ensureLoop(){if(raf==null){t0=null;raf=requestAnimationFrame(loop);}}
+function stopRaf(){if(raf!=null){cancelAnimationFrame(raf);raf=null;}}
+const order=[0,1,6,4,7,5,2,3];   // tab position → exhibit (panel/EX) index
+function show(pos){
+  const ex=order[pos]; CUR=ex;
+  tabBtns.forEach((b,k)=>b.classList.toggle('active',k===pos));
+  panels.forEach((p,k)=>p.classList.toggle('active',k===ex));
+  const m=EX[ex];
+  if(m.animated)ensureLoop(); else {stopRaf(); m.draw(0);}
+}
+tabBtns.forEach((b,i)=>b.addEventListener('click',()=>show(i)));
+document.querySelectorAll('input[type=range]').forEach(s=>s.addEventListener('input',()=>EX[CUR].draw(clock)));
+window.addEventListener('resize',()=>EX[CUR].draw(clock));
+window.addEventListener('orientationchange',()=>setTimeout(()=>EX[CUR].draw(clock),250));
+// redraw whenever a canvas actually changes size (handles iOS toolbar show/hide & late layout)
+if(window.ResizeObserver){const ro=new ResizeObserver(()=>{if(EX[CUR])EX[CUR].draw(clock);});
+  document.querySelectorAll('canvas').forEach(c=>ro.observe(c));}
+window.addEventListener('load',()=>{show(0);
+  setTimeout(()=>EX[CUR].draw(clock),300);setTimeout(()=>EX[CUR].draw(clock),900);});
+</script>
+</body>
+</html>
